@@ -64,7 +64,6 @@ CREATE TABLE IF NOT EXISTS cars (
     cardescription LONGTEXT,
     availability ENUM('available','unavailable','maintenance') DEFAULT 'available',
     location VARCHAR(150) NOT NULL DEFAULT 'Vijayawada',
-    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -189,13 +188,6 @@ CALL driveeasy_add_column_if_missing(
     'VARCHAR(150) NOT NULL DEFAULT ''Vijayawada'''
 );
 
--- Soft delete: an admin can delete a car, but old bookings/customer history keep its details.
-CALL driveeasy_add_column_if_missing(
-    'cars',
-    'is_deleted',
-    'TINYINT(1) NOT NULL DEFAULT 0'
-);
-
 -- The updated app inserts/reads these booking fields.
 CALL driveeasy_add_column_if_missing(
     'bookings',
@@ -230,3 +222,101 @@ SHOW COLUMNS FROM cars;
 SHOW COLUMNS FROM bookings;
 SHOW COLUMNS FROM admins;
 SHOW TABLES;
+ALTER TABLE bookings
+ADD COLUMN booking_type ENUM('self_drive', 'with_driver')
+DEFAULT 'self_drive';
+SHOW COLUMNS FROM bookings LIKE 'self_drive_license_no';
+SHOW COLUMNS FROM bookings LIKE 'pickup_time';
+SHOW COLUMNS FROM bookings LIKE 'return_time';
+ALTER TABLE bookings
+ADD COLUMN pickup_time TIME NULL,
+ADD COLUMN return_time TIME NULL;
+DESCRIBE bookings;
+USE driveeasy037;
+
+SHOW COLUMNS FROM bookings LIKE 'total_days';
+ALTER TABLE bookings
+ADD COLUMN total_days INT NOT NULL DEFAULT 1;
+SHOW COLUMNS FROM bookings LIKE 'bookingid';
+SHOW COLUMNS FROM rental_records LIKE 'bookingid';
+SHOW COLUMNS FROM payments LIKE 'bookingid';
+
+USE driveeasy037;
+
+DESCRIBE bookings;
+
+DESCRIBE rental_records;
+
+DESCRIBE payments;
+
+
+DESCRIBE bookings;
+DESCRIBE rental_records;
+
+SELECT
+    bookingid,
+    BIN_TO_UUID(userid) AS userid,
+    BIN_TO_UUID(carid) AS carid,
+    rental_type,
+    booking_status,
+    pickup_date,
+    return_date,
+    total_amount
+FROM bookings
+ORDER BY bookingid DESC;
+
+
+DESCRIBE rental_records;
+select * from users;
+show tables;
+select* from rental_records;
+DESCRIBE cars;
+DESCRIBE payments;
+ALTER TABLE cars
+ADD COLUMN is_deleted TINYINT(1) DEFAULT 0;
+SELECT
+    BIN_TO_UUID(carid) AS carid,
+    carname,
+    registration_no,
+    is_deleted
+FROM cars;
+use driveeasy037;
+SELECT
+    bookingid,
+    BIN_TO_UUID(userid) AS user_id,
+    BIN_TO_UUID(carid) AS car_id,
+    pickup_date,
+    booking_status
+FROM bookings
+WHERE MONTH(pickup_date) = 12
+  AND YEAR(pickup_date) = 2026
+ORDER BY userid, pickup_date;
+
+SELECT COUNT(*) AS total_bookings
+FROM bookings
+WHERE userid = UUID_TO_BIN('YOUR_USER_UUID')
+  AND MONTH(pickup_date) = 12
+  AND YEAR(pickup_date) = 2026
+  AND booking_status IN ('pending', 'confirmed', 'completed');
+  
+SELECT
+    BIN_TO_UUID(userid) AS user_id
+FROM users;
+
+SELECT
+    bookingid,
+    BIN_TO_UUID(carid) AS car_id,
+    pickup_date,
+    booking_status
+FROM bookings
+WHERE userid = UUID_TO_BIN('940d520c-72ec-455c-b9b5-cba41124921a')
+  AND MONTH(pickup_date) = 12
+  AND YEAR(pickup_date) = 2026
+ORDER BY pickup_date;
+
+SELECT COUNT(*) AS total_bookings
+FROM bookings
+WHERE userid = UUID_TO_BIN('940d520c-72ec-455c-b9b5-cba41124921a')
+  AND MONTH(pickup_date) = 12
+  AND YEAR(pickup_date) = 2026
+  AND booking_status IN ('pending', 'confirmed', 'completed');
