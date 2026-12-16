@@ -18,7 +18,7 @@ from flask.json.provider import DefaultJSONProvider
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 from werkzeug.utils import secure_filename
-
+from werkzeug.middleware.proxy_fix import ProxyFix
 from cmail import send_mail
 from otp import genotp
 from stoken import endata, dndata
@@ -60,15 +60,17 @@ class ISTJSONProvider(DefaultJSONProvider):
 # ==================================================
 
 app = Flask(__name__)
+app.wsgi_app=ProxyFix(app.wsgi_app,x_for=1,x_proto=1,x_host=1,x_prefix=1)
 app.json = ISTJSONProvider(app)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "CHANGE_ME_FOR_LOCAL_DEVELOPMENT")
 
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_USE_SIGNER"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = os.environ.get("SESSION_COOKIE_SAMESITE", "Lax")
+app.config["SESSION_COOKIE_SAMESITE"] = os.environ.get("SESSION_COOKIE_SAMESITE", "NONE")
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+app.config['PREFEERED_URL_SCHEME']='HTTPS'
 
 # This project uses Flask's signed cookie session. Do not use filesystem sessions
 # on serverless/ephemeral hosts.
