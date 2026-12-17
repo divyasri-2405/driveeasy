@@ -86,21 +86,20 @@ bcrypt = Bcrypt(app)
 # 2. DATABASE CONFIGURATION
 # ==================================================
 
-DB_HOST = os.environ.get("DB_HOST", "localhost")
-DB_USER = os.environ.get("DB_USER", "root")
-DB_PASSWORD = os.environ.get("DB_PASSWORD", "admin@123")
-DB_NAME = os.environ.get("DB_NAME", "driveeasy037")
-DB_PORT = int(os.environ.get("DB_PORT", 3306))
-
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = int(os.getenv("DB_PORT", "3306"))
+DB_USER = os.getenv("DB_USER", "root")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+DB_NAME = os.getenv("DB_NAME", "driveeasy037")
 
 def get_db_connection():
     return mysql.connector.connect(
         host=DB_HOST,
+        port=DB_PORT,
         user=DB_USER,
         password=DB_PASSWORD,
         database=DB_NAME,
-        port=DB_PORT,
-        time_zone="+05:30"   # NOW() / CURRENT_TIMESTAMP are Indian time
+        time_zone="+05:30"
     )
 
 
