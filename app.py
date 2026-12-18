@@ -67,10 +67,17 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", "CHANGE_ME_FOR_LOCAL_DEVELOP
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_USE_SIGNER"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = os.environ.get("SESSION_COOKIE_SAMESITE", "NONE")
-app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+
+app.config["SESSION_COOKIE_SAMESITE"] = os.getenv(
+    "SESSION_COOKIE_SAMESITE", "None"
+)
+
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.getenv("SESSION_COOKIE_SECURE", "true").lower() == "true"
+)
+
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
-app.config['PREFEERED_URL_SCHEME']='HTTPS'
+app.config["PREFERRED_URL_SCHEME"] = "https"
 
 # This project uses Flask's signed cookie session. Do not use filesystem sessions
 # on serverless/ephemeral hosts.
@@ -177,7 +184,7 @@ ensure_schema()
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
 API_BASE_URL = os.environ.get("API_BASE_URL", "").rstrip("/")
-FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "http://localhost:5173/").rstrip("/")
+FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")
 
 # Business rules
 MAX_BOOKINGS_PER_MONTH = 2          # a customer may book at most 2 cars per month

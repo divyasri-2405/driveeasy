@@ -32,6 +32,7 @@ def send_mail(to, subject, body):
         server.login(sender, password)
         server.send_message(msg)
 
+        print("EMAIL SENT SUCCESSFULLY")
         return True
 
     except Exception as exc:
