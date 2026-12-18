@@ -5,7 +5,7 @@ import axios from "axios";
 import "./index.css";
 
 axios.defaults.baseURL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000";
+  import.meta.env.VITE_API_URL || "https://driveeasy-s0w9.onrender.com";
 
 axios.defaults.withCredentials = true;
 
