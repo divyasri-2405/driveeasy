@@ -3422,6 +3422,103 @@ def assign_driver(bookingid=None):
         connection.close()
 
 
+# ==================================================
+# 36A. ADMIN CANCEL ASSIGNED DRIVER
+# ==================================================
+
+@app.route(
+    "/admin/booking/<int:bookingid>/cancel-driver",
+    methods=["PUT"]
+)
+@login_required("admin")
+def cancel_assigned_driver(bookingid):
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        connection.start_transaction()
+
+        # 1. Get booking details
+        cursor.execute(
+            """
+            SELECT
+                b.bookingid,
+                b.rental_type,
+                b.booking_status,
+                BIN_TO_UUID(b.driverid) AS driverid,
+                rr.trip_status
+            FROM bookings b
+            LEFT JOIN rental_records rr
+                ON rr.bookingid = b.bookingid
+            WHERE b.bookingid = %s
+            FOR UPDATE
+            """,
+            (bookingid,)
+        )
+
+        booking = cursor.fetchone()
+
+        if not booking:
+            connection.rollback()
+            return failure("Booking not found", 404)
+
+        # 2. Validate booking
+        if booking["rental_type"] != "with_driver":
+            connection.rollback()
+            return failure("This booking does not require a driver")
+
+        if booking["booking_status"] not in ("pending", "confirmed"):
+            connection.rollback()
+            return failure("Driver cannot be removed from this booking")
+
+        if not booking["driverid"]:
+            connection.rollback()
+            return failure("No driver is currently assigned")
+
+        if booking["trip_status"] == "ongoing":
+            connection.rollback()
+            return failure(
+                "Cannot remove the driver because the trip is ongoing."
+            )
+
+        # 3. Store the previous driver ID
+        old_driver = booking["driverid"]
+
+        # 4. Remove only the driver assignment
+        cursor.execute(
+            """
+            UPDATE bookings
+            SET driverid = NULL
+            WHERE bookingid = %s
+            """,
+            (bookingid,)
+        )
+
+        # 5. Release driver only if they have no other
+        # unfinished bookings
+        release_driver_if_idle(cursor, old_driver)
+
+        connection.commit()
+
+        return success(
+            "Driver removed successfully. "
+            "Customer booking remains unchanged."
+        )
+
+    except Exception as error:
+        connection.rollback()
+        print("CANCEL DRIVER ERROR:", str(error))
+
+        return failure(
+            "Unable to remove driver: " + str(error),
+            500
+        )
+
+    finally:
+        cursor.close()
+        connection.close()
+
 
 # ==================================================
 # 37. ADMIN PAYMENTS

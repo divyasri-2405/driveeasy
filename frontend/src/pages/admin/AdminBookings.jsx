@@ -180,6 +180,47 @@ function AdminBookings() {
   };
 
   // =====================================
+  // CANCEL ASSIGNED DRIVER
+  // =====================================
+
+  const cancelDriver = async (bookingid) => {
+
+    if (!window.confirm(
+      "Are you sure you want to remove this driver from the booking?"
+    )) {
+      return;
+    }
+
+    try {
+
+      const response = await axios.put(
+        `${API_URL}/admin/booking/${bookingid}/cancel-driver`,
+        {},
+        { withCredentials: true }
+      );
+
+      setMessage(
+        response.data.message || "Driver removed successfully"
+      );
+
+      await getBookings();
+      await getDrivers();
+
+    } catch (err) {
+
+      console.error("Cancel driver error:", err);
+
+      alert(
+        err.response?.data?.error ||
+        err.response?.data?.message ||
+        "Unable to remove driver"
+      );
+
+    }
+
+  };
+
+  // =====================================
   // UPDATE BOOKING STATUS
   // =====================================
 
@@ -392,7 +433,7 @@ function AdminBookings() {
                     {booking.customer_name || "N/A"}
                   </td>
 
-                  {/* CUSTOMER EMAIL - NO CUSTOMER ID */}
+                  {/* CUSTOMER EMAIL */}
 
                   <td style={styles.td}>
                     <span style={styles.email}>
@@ -432,11 +473,13 @@ function AdminBookings() {
 
                   <td style={styles.td}>
                     ₹{booking.total_amount || 0}
+
                     {Number(booking.late_penalty || 0) > 0 && (
                       <div style={{ color: "#b3261e", fontSize: 12 }}>
                         + ₹{booking.late_penalty} late penalty
                       </div>
                     )}
+
                     {booking.rental_type === "self_drive" && (
                       <div style={{ fontSize: 12, color: "#555" }}>
                         DL: {booking.self_drive_license_no || "N/A"}
@@ -510,14 +553,14 @@ function AdminBookings() {
                             )
                             .map((driver) => (
 
-                            <option
-                              key={driver.driverid}
-                              value={driver.driverid}
-                            >
-                              {driver.drivername || driver.name}
-                            </option>
+                              <option
+                                key={driver.driverid}
+                                value={driver.driverid}
+                              >
+                                {driver.drivername || driver.name}
+                              </option>
 
-                          ))}
+                            ))}
 
                         </select>
 
@@ -548,12 +591,32 @@ function AdminBookings() {
                       </span>
                     )}
 
+                    {/* DRIVER ASSIGNED AND CANCEL DRIVER BUTTON */}
+
                     {booking.rental_type === "with_driver" &&
-                      booking.booking_status === "confirmed" &&
-                      booking.driver_name && (
-                        <span style={styles.assignedText}>
-                          Driver Assigned
-                        </span>
+                      booking.driver_name &&
+                      ["pending", "confirmed"].includes(booking.booking_status) && (
+
+                        <div style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "8px",
+                          alignItems: "center"
+                        }}>
+
+                          <span style={styles.assignedText}>
+                            Driver Assigned
+                          </span>
+
+                          <button
+                            type="button"
+                            style={styles.cancelDriverButton}
+                            onClick={() => cancelDriver(booking.bookingid)}
+                          >
+                            Cancel Driver
+                          </button>
+
+                        </div>
                     )}
 
                   </td>
@@ -748,6 +811,16 @@ const styles = {
   assignedText: {
     color: "#166534",
     fontWeight: "bold"
+  },
+
+  cancelDriverButton: {
+    padding: "8px 12px",
+    background: "#dc2626",
+    color: "white",
+    border: "none",
+    borderRadius: "6px",
+    cursor: "pointer",
+    whiteSpace: "nowrap"
   },
 
   waitingText: {
