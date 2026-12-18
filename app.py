@@ -76,7 +76,7 @@ app.config['PREFEERED_URL_SCHEME']='HTTPS'
 # on serverless/ephemeral hosts.
 allowed_origins = [
     origin.strip()
-    for origin in os.environ.get("FRONTEND_ORIGINS", "http://localhost:5173/").split(",")
+    for origin in os.environ.get("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
     if origin.strip()
 ]
 CORS(app, supports_credentials=True, origins=allowed_origins)
