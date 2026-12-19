@@ -1,52 +1,88 @@
 # Drive Easy — deployment-ready project
 
-This keeps the Drive Easy car-rental frontend and Flask API, reorganized into the same split frontend/backend style as the reference ecommerce project.
+This keeps the Drive Easy car-rental frontend and Flask API, organized into a split frontend/backend structure.
 
 ## Project layout
 
-- `frontend/` — React + Vite application; deploy this folder to Vercel.
-- `app.py` — Flask API; deploy this as a persistent Python web service (Render is documented below).
-- `database/schema.sql` — MySQL schema based on the supplied `driveeasy037` design.
+- `frontend/` — React + Vite application; deploy this folder to Render as a Static Site.
+- `app.py` — Flask API; deploy this as a Render Web Service.
+- `database/schema.sql` — MySQL database schema.
 - `requirements.txt`, `Procfile` — Python service dependencies and startup command.
 
 ## Important hosting note
 
-Vercel is suitable for the React/Vite frontend. This backend uses Flask, MySQL connections, OTP email, file uploads, and Razorpay. For a reliable same-day deployment, host the Flask API on Render (or another persistent Python host) and connect the Vercel frontend to it. A Vercel static frontend deployment alone does not host this Flask server or provide your MySQL database.
+Render hosts both the React/Vite frontend and Flask backend separately.
+
+- Frontend: Render Static Site.
+- Backend: Render Web Service.
+- Database: MySQL hosted by a cloud database provider such as Railway, Aiven, or another managed MySQL host.
+
+A frontend Static Site does not host the Flask API or provide a MySQL database. Both the backend and database must be configured separately.
 
 ## 1. Create the MySQL database
 
 1. Create a MySQL database/server with a cloud provider (for example, Aiven, Railway, or a managed MySQL host).
 2. Open MySQL Workbench or the provider's SQL console.
-3. Execute `database/schema.sql`.
-4. Copy the database host, port, username, password, and database name.
+3. Execute `database/schema.sql` for a new database.
+4. For an existing database, back it up and apply the appropriate migration SQL file.
+5. Copy the database host, port, username, password, and database name.
 
-The schema file is intentionally non-destructive: it does not drop your existing database or delete your data. If you already have tables, back them up and compare the schema before applying changes.
+The schema file should be checked against your existing database before applying changes. Do not drop existing tables or delete booking, payment, or rental records.
 
-## 2. Deploy the Flask backend
+## 2. Deploy the Flask backend on Render
 
 1. Push this project to a GitHub repository.
-2. In Render, create a **Web Service** from that repository.
-3. Set the service root directory to the repository root.
-4. Build command: `pip install -r requirements.txt`
-5. Start command: `gunicorn app:app --workers 2 --threads 4 --timeout 120`
-6. Add every variable from `.env.example` in the Render environment settings.
-7. Set `FRONTEND_ORIGINS` to your exact Vercel URL, e.g. `https://your-project.vercel.app` (comma-separate preview/custom domains if needed).
-8. Set `API_BASE_URL` to the public Render URL, without a trailing slash, and `FRONTEND_BASE_URL` to your Vercel URL.
-9. Set `SESSION_COOKIE_SECURE=true` and `SESSION_COOKIE_SAMESITE=None` for cross-site Vercel-to-Render cookies over HTTPS.
-10. Deploy and check `https://YOUR-BACKEND.onrender.com/` returns a successful status response.
+2. Open the Render Dashboard.
+3. Create a **New → Web Service** from your GitHub repository.
+4. Select branch `main`.
+5. Set the service root directory to the repository root.
+6. Build command: `pip install -r requirements.txt`
+7. Start command: `gunicorn app:app --workers 2 --threads 4 --timeout 120`
+8. Add every required variable from `.env.example` in Render → Environment.
+9. Set `FRONTEND_ORIGINS` to:
 
-**Uploads:** the API writes car images under `static/uploads`. Configure a persistent disk mounted at the app's `static/uploads` path on your backend host, or replace local uploads with object storage before relying on uploaded images in production. Ephemeral disks can lose images on redeploy.
+   `http://localhost:5173,https://driveeasy-frontend-7fa6.onrender.com`
 
-## 3. Deploy the frontend to Vercel
+10. Set `API_BASE_URL` to:
 
-1. Import the same GitHub repository into Vercel.
-2. Set **Root Directory** to `frontend`.
-3. Framework preset: Vite.
-4. Build command: `npm run build`.
-5. Output directory: `dist`.
-6. Add environment variable `VITE_API_URL=https://YOUR-BACKEND.onrender.com`.
-7. Deploy. `frontend/vercel.json` includes the SPA rewrite for React Router routes.
-8. Add the final Vercel URL to the backend's `FRONTEND_ORIGINS`, then redeploy the backend.
+    `https://driveeasy-s0w9.onrender.com`
+
+11. Set `FRONTEND_BASE_URL` to:
+
+    `https://driveeasy-frontend-7fa6.onrender.com`
+
+12. Set `SESSION_COOKIE_SECURE=true` and `SESSION_COOKIE_SAMESITE=None` for HTTPS frontend-to-backend communication.
+13. Save the environment variables and deploy the backend.
+14. Check that `https://driveeasy-s0w9.onrender.com/` returns a successful status response.
+
+**Uploads:** The API writes car images under `static/uploads`. Configure a persistent disk mounted at the app's `static/uploads` path on Render, or replace local uploads with object storage before relying on uploaded images in production. Files on an ephemeral filesystem can be lost during redeployment or service replacement.
+
+## 3. Deploy the frontend on Render
+
+1. Open the Render Dashboard.
+2. Select **New → Static Site**.
+3. Connect the same GitHub repository.
+4. Select branch `main`.
+5. Set the project Root Directory to `frontend`.
+6. Framework: Vite.
+7. Build command: `npm install && npm run build`.
+8. Publish directory: `dist`.
+9. Add the environment variable:
+
+   `VITE_API_URL=https://driveeasy-s0w9.onrender.com`
+
+10. Click **Create Static Site** and wait for deployment to complete.
+11. Your deployed frontend URL is:
+
+    `https://driveeasy-frontend-7fa6.onrender.com`
+
+12. Configure a rewrite rule for React Router if required:
+
+    - Source: `/*`
+    - Destination: `/index.html`
+    - Action: `Rewrite`
+
+13. If the frontend URL changes, update `FRONTEND_ORIGINS` and `FRONTEND_BASE_URL` in the backend environment settings and redeploy the backend.
 
 ## 4. Run locally
 
@@ -54,20 +90,27 @@ Backend terminal (from project root):
 
 ```bash
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
+# Windows:
+.venv\\Scripts\\activate
+# macOS/Linux:
+source .venv/bin/activate
+
 pip install -r requirements.txt
-copy .env.example .env  # Windows; on macOS/Linux use: cp .env.example .env
+copy .env.example .env
+# macOS/Linux: cp .env.example .env
+
 python app.py
 ```
 
-Set local values in `.env` (Flask does not automatically load `.env`; export variables in your terminal or install/use python-dotenv). For the frontend create `frontend/.env` containing:
+Configure your local database and other environment values in `.env`. Ensure the application loads these values using `python-dotenv` or your chosen environment-variable configuration.
+
+For the frontend, create `frontend/.env` containing:
 
 ```env
 VITE_API_URL=http://localhost:5000
 ```
 
-Then:
+Then run:
 
 ```bash
 cd frontend
@@ -80,14 +123,15 @@ Open the Vite URL shown in the terminal.
 ## 5. Required secrets and integrations
 
 - Set a strong random `FLASK_SECRET_KEY` and a separate `TOKEN_SECRET_KEY`.
-- Configure SMTP with a Google App Password using `SMTP_EMAIL` and `SMTP_APP_PASSWORD`.
+- Configure SMTP with a Google App Password using `SMTP_EMAIL` and `SMTP_APP_PASSWORD`, or use a supported transactional email provider.
 - Configure Razorpay test keys first. Switch to live keys only after payment testing and Razorpay account activation.
-- Never commit `.env` files or credentials to GitHub.
-- Rotate any SMTP app password or API credentials that were ever committed in an earlier version of this project.
+- Never commit `.env` files, database passwords, API keys, or credentials to GitHub.
+- Rotate any SMTP app password or API credentials that were previously committed.
+- Keep `VITE_API_URL` configured as a frontend environment variable in Render.
 
 ## 6. Admin registration codes
 
-The schema creates `admin_registration_codes`. Add an admin registration code from your secured database console before enabling admin registration:
+If your current project uses admin registration codes, add an admin registration code from your secured database console before enabling admin registration:
 
 ```sql
 INSERT INTO admin_registration_codes (registration_code)
@@ -96,14 +140,27 @@ VALUES ('replace-with-a-long-random-one-time-code');
 
 Do not publish this code in frontend source or commit it to Git.
 
+If your updated project has removed the admin registration-code requirement, this step is not applicable. For production, restrict admin creation to controlled invitations or manual database provisioning.
+
 ## 7. Final smoke test
 
 - Register a user and verify the OTP email.
 - Log in and confirm refresh/session behavior.
 - Add a car as admin and verify its image loads.
 - Create a booking and test Razorpay in test mode.
-- Assign a driver and update trip status.
+- Verify self-drive driving licence validation.
+- Verify pickup-location matching and monthly booking limits.
+- Assign a driver and test driver cancellation.
+- Confirm trip completion as the customer.
+- Verify late-return penalty calculation.
 - Generate an invoice.
 - Test logout and protected routes.
+- Verify the frontend communicates correctly with the deployed Flask backend.
 
-This package is a deployment configuration and code cleanup, not a guarantee that external services are provisioned. MySQL, SMTP, Razorpay, and the hosting environment must be configured with your own credentials before production use.
+## 8. Deployment URLs
+
+- Frontend: `https://driveeasy-frontend-7fa6.onrender.com/`
+- Backend: `https://driveeasy-s0w9.onrender.com/`
+- GitHub: `https://github.com/divyasri-2405/driveeasy`
+
+This package provides the deployment configuration and code structure. MySQL, SMTP, Razorpay, persistent file storage, and the Render hosting environment must be configured with your own credentials and settings before production use.
