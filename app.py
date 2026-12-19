@@ -83,7 +83,7 @@ app.config["PREFERRED_URL_SCHEME"] = "https"
 # on serverless/ephemeral hosts.
 allowed_origins = [
     origin.strip()
-    for origin in os.environ.get("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
+    for origin in os.environ.get("FRONTEND_ORIGINS", "https://driveeasy-frontend-7fa6.onrender.com").split(",")
     if origin.strip()
 ]
 CORS(app, supports_credentials=True, origins=allowed_origins)
@@ -184,7 +184,7 @@ ensure_schema()
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
 API_BASE_URL = os.environ.get("API_BASE_URL", "").rstrip("/")
-FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")
+FRONTEND_BASE_URL = os.environ.get("FRONTEND_BASE_URL", "https://driveeasy-frontend-7fa6.onrender.com").rstrip("/")
 
 # Business rules
 MAX_BOOKINGS_PER_MONTH = 2          # a customer may book at most 2 cars per month
