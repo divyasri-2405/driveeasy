@@ -2399,6 +2399,7 @@ def complete_self_drive_booking(bookingid):
 
 
 
+
 # ==================================================
 # 25. CREATE RAZORPAY ORDER
 # ==================================================
@@ -2408,11 +2409,17 @@ def complete_self_drive_booking(bookingid):
 @login_required("user")
 def create_payment_order(bookingid):
 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection = None
+    cursor = None
 
     try:
+        print("========== RAZORPAY ORDER STARTED ==========")
+        print("Booking ID:", bookingid)
 
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # 1. Get booking details
         cursor.execute(
             """
             SELECT bookingid, total_amount, booking_status
@@ -2425,11 +2432,16 @@ def create_payment_order(bookingid):
         booking = cursor.fetchone()
 
         if not booking:
+            print("ERROR: Booking not found")
             return failure("Booking not found", 404)
 
+        print("Booking found:", booking)
+
         if booking["booking_status"] != "pending":
+            print("ERROR: Booking is not pending")
             return failure("This booking cannot be paid")
 
+        # 2. Check existing payment
         cursor.execute(
             """
             SELECT paymentid, payment_status
@@ -2444,7 +2456,17 @@ def create_payment_order(bookingid):
         if existing_payment and existing_payment["payment_status"] == "success":
             return failure("Payment is already completed")
 
+        # 3. Calculate amount
         amount = int(round(float(booking["total_amount"]) * 100))
+
+        if amount <= 0:
+            print("ERROR: Invalid payment amount:", amount)
+            return failure("Invalid payment amount", 400)
+
+        print("Payment amount in paise:", amount)
+
+        # 4. Create Razorpay order
+        print("Connecting to Razorpay...")
 
         client = get_razorpay_client()
 
@@ -2454,6 +2476,9 @@ def create_payment_order(bookingid):
             "receipt": f"driveeasy_{bookingid}"
         })
 
+        print("Razorpay order created:", order["id"])
+
+        # 5. Save payment details
         if existing_payment:
 
             cursor.execute(
@@ -2473,8 +2498,10 @@ def create_payment_order(bookingid):
                 """
                 INSERT INTO payments
                 (
-                    bookingid, razorpay_order_id,
-                    payment_amount, payment_status
+                    bookingid,
+                    razorpay_order_id,
+                    payment_amount,
+                    payment_status
                 )
                 VALUES (%s, %s, %s, 'pending')
                 """,
@@ -2482,6 +2509,9 @@ def create_payment_order(bookingid):
             )
 
         connection.commit()
+
+        print("Payment details saved successfully")
+        print("========== RAZORPAY ORDER COMPLETED ==========")
 
         return success(
             "Payment order created",
@@ -2494,14 +2524,25 @@ def create_payment_order(bookingid):
 
     except Exception as error:
 
-        connection.rollback()
+        if connection:
+            connection.rollback()
 
-        return failure(str(error), 500)
+        import traceback
+
+        print("========== RAZORPAY PAYMENT ERROR ==========")
+        print("ERROR:", repr(error))
+        traceback.print_exc()
+        print("=============================================")
+
+        return failure("Payment order creation failed", 500)
 
     finally:
 
-        cursor.close()
-        connection.close()
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
 
 
 # ==================================================
