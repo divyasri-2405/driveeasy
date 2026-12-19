@@ -1,28 +1,48 @@
+
 import os
-import resend
+import requests
 
 def send_mail(to, subject, body):
-    api_key = os.getenv("RESEND_API_KEY")
+    api_key = os.getenv("BREVO_API_KEY")
+    sender_email = os.getenv("BREVO_SENDER_EMAIL")
 
-    if not api_key:
-        print("RESEND_API_KEY is missing in Render Environment")
+    if not api_key or not sender_email:
+        print("Brevo credentials are missing")
         return False
 
+    url = "https://api.brevo.com/v3/smtp/email"
+
+    headers = {
+        "accept": "application/json",
+        "api-key": api_key,
+        "content-type": "application/json"
+    }
+
+    data = {
+        "sender": {
+            "name": "DriveEasy",
+            "email": sender_email
+        },
+        "to": [
+            {"email": to}
+        ],
+        "subject": subject,
+        "textContent": body
+    }
+
     try:
-        resend.api_key = api_key
+        response = requests.post(
+            url,
+            headers=headers,
+            json=data,
+            timeout=20
+        )
 
-        params = {
-            "from": "DriveEasy <onboarding@resend.dev>",
-            "to": [to],
-            "subject": subject,
-            "text": body
-        }
+        response.raise_for_status()
 
-        response = resend.Emails.send(params)
-
-        print("EMAIL SENT SUCCESSFULLY:", response)
+        print("EMAIL SENT SUCCESSFULLY:", response.json())
         return True
 
-    except Exception as exc:
-        print("EMAIL ERROR:", repr(exc))
+    except requests.exceptions.RequestException as exc:
+        print("BREVO EMAIL ERROR:", str(exc))
         return False
